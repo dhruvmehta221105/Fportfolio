@@ -1,25 +1,23 @@
-import DotField from './DotField';
+import { useRef } from 'react';
 import type { portfolioData } from '../portfolioData';
-
-type Person = typeof portfolioData.person;
+import DotField from './DotField';
+import Lanyard from './hero/Lanyard';
+import './hero/hero.css';
 
 type HeroSectionProps = {
-  person: Person;
+  person: typeof portfolioData.person;
   onScrollTo: (id: string) => void;
 };
 
-export default function HeroSection({
-  person,
-  onScrollTo,
-}: HeroSectionProps) {
+export default function HeroSection({ person }: HeroSectionProps) {
+  const heroRef = useRef<HTMLElement>(null);
+
   return (
     <section
+      ref={heroRef}
       id="home"
-      className="hero-section"
-      style={{
-        position: 'relative',
-        overflow: 'hidden',
-      }}
+      className="hero-section hero-rebuilt"
+      style={{ position: 'relative', overflow: 'hidden' }}
     >
       <div
         style={{
@@ -43,94 +41,32 @@ export default function HeroSection({
         />
       </div>
 
-      <div
-        className="container"
-        style={{
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        <div className="hero-content-centered">
-
-          {/* Greeting */}
-          <div
-            className="hero-subtitle-centered"
-            style={{
-              textTransform: 'capitalize',
-            }}
-          >
-            <span>{person.greeting}</span>
-          </div>
-
-          {/* Main Hero Content */}
-          <div className="hero-stack-container">
-
-            <h1 className="hero-text-row text-solid">
-              <span>{person.headline[0]}</span>
-              <span>{person.headline[1]}</span>
+      <div className="container hero-rebuilt-container" style={{ position: 'relative', zIndex: 1 }}>
+        <div className="hero-layout">
+          <div className="hero-copy">
+            <h1 className="hero-copy-heading">
+              <span>Hi, I&apos;m Dhruv.</span>
+              <span>I build the backends</span>
+              <span className="hero-copy-muted">AI runs on.</span>
             </h1>
-
-            <div className="hero-avatar-wrapper">
-              <img
-                src={person.avatar}
-                alt={person.name}
-                className="hero-avatar-img"
-                width={6250}
-                height={6250}
-                fetchPriority="high"
-                decoding="async"
-                onError={(event) => {
-                  event.currentTarget.src = person.fallbackAvatar;
-                }}
-              />
-            </div>
-
-          </div>
-
-          {/* Location & Specialties */}
-          <div className="hero-details-row">
-
-            <div className="hero-details-location">
-              {person.location}
-            </div>
-
-            <div className="hero-details-logos">
-              {person.specialties.map((specialty, index) => (
-                <span
-                  key={specialty}
-                  className="tech-logo"
-                >
-                  {index > 0 && (
-                    <span className="tech-logo-dot">
-                      &bull;
-                    </span>
-                  )}{' '}
-                  {specialty}
-                </span>
-              ))}
-            </div>
-
-          </div>
-
-          {/* Buttons */}
-          <div className="hero-actions-centered">
-
-            <button
-              onClick={() => onScrollTo('projects')}
-              className="btn-primary-pill"
+            <p className="hero-copy-subline">
+              Backend architect and forward deployed engineer, based in Delhi NCR.
+            </p>
+            <a
+              className="btn-header-email hero-resume-button"
+              href={person.resume.url}
+              download={person.resume.filename}
             >
-              See my work
-            </button>
-
-            <button
-              onClick={() => onScrollTo('contact')}
-              className="btn-secondary-pill"
-            >
-              Let's Connect
-            </button>
-
+              View résumé <span aria-hidden="true">↗</span>
+            </a>
           </div>
 
+          <Lanyard
+            heroRef={heroRef}
+            name={person.name}
+            photo={person.avatar}
+            fallbackPhoto={person.fallbackAvatar}
+          />
         </div>
       </div>
     </section>

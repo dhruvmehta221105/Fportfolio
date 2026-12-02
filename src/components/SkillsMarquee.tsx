@@ -78,7 +78,7 @@ export default function SkillsMarquee() {
   return (
     <div className="skills-index-wrapper">
       <p className="skills-index-caption">
-        Dynamic horizontal index of tools, packages, and frameworks. Hover to pause the scroll and inspect.
+        The tools I use to build, test, and ship backend systems. Hover to pause.
       </p>
 
       <div className="skills-marquee-board" aria-label="Technical skills interactive index">

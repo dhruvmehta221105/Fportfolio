@@ -16,7 +16,7 @@ export default function IntroSection({ person, skills, onOpenAbout }: IntroSecti
       <div className="container intro-container-light" style={{ position: 'relative', zIndex: 1 }}>
         <div className="intro-content-wrapper">
           <div className="intro-left-col">
-            <div className="intro-available-tag"><span className="sparkle-icon">✦</span><span className="tag-text">AVAILABLE FOR WORK</span><span className="cursor-blink">|</span></div>
+            <div className="intro-available-tag"><span className="sparkle-icon">✦</span><span className="tag-text">OPEN TO INTERNSHIPS</span><span className="cursor-blink">|</span></div>
             <div className="intro-title-group"><h2 className="intro-title-black">My</h2><span className="intro-title-gray">Expertise</span></div>
             <p className="intro-desc">{person.intro}</p>
             <div className="intro-badges">{skills.map((skill) => <span key={skill} className="badge-light-pill">{skill}</span>)}</div>

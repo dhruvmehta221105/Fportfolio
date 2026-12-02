@@ -163,7 +163,7 @@ export default function AboutSection({
           <div className="about-showcase-header">
             <p className="section-kicker">The path so far</p>
             <h2 className="section-title">Education <span>&amp; Experience</span></h2>
-            <p className="about-showcase-instruction">Keep scrolling to move through the story.</p>
+            <p className="about-showcase-instruction">Education, research, and the teams I've worked with.</p>
           </div>
 
           <div ref={carouselViewportRef} className="about-showcase-cards">

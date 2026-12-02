@@ -40,14 +40,14 @@ export const portfolioData = {
     name: 'Dhruv Mehta',
     firstName: 'Dhruv',
     logoName: 'Dhruv Mehta',
-    headline: ['FULL-STACK &', 'UI/UX Designer', ],
-    greeting: 'Hello, my name is Dhruv and I am a',
+    headline: ['BACKEND', 'ARCHITECT', 'FOR AI.'],
+    greeting: "Hi, I'm Dhruv.",
     avatar: '/avatar.webp',
     fallbackAvatar: '/avatar.png',
-    location: 'Full-Stack Software Developer',
-    specialties: ['React.js', 'Next.js', 'Node.js', 'Python', 'MongoDB'],
-    intro: 'I build AI-powered web applications and scalable backend systems with a strong focus on modern frontend development, thoughtful UI/UX, and practical product experiences.',
-    about: "I'm a full-stack software developer specializing in AI-powered web applications, scalable backend systems, and modern frontend development. I work with React.js, Next.js, Node.js, MongoDB, Python, and modern AI APIs, while bringing a strong interest in UI/UX design, Figma, and rapid prototyping. I enjoy turning ambitious ideas into useful, polished products.",
+    location: 'Backend systems for AI in production. Forward deployed.',
+    specialties: ['Node.js', 'Python', 'PostgreSQL', 'LLM & Voice'],
+    intro: "I design backend systems where AI is one component among many: request pipelines, security layers, evaluation, and the failure handling that decides whether an AI feature survives real users. I've worked with AI voice and transcription models backed by PostgreSQL, and I build close to the problem, inside the environment it lives in.",
+    about: "I design backend systems where AI is one component among many: request pipelines, security layers, evaluation, and the failure handling that decides whether an AI feature survives real users. I've worked with AI voice and transcription models backed by PostgreSQL, and I build close to the problem, inside the environment it lives in.",
     availableForWork: true,
     resume: {
       url: '/dhruv-mehta-resume.pdf',
@@ -58,29 +58,35 @@ export const portfolioData = {
     items: ['projects', 'skills', 'about', 'contact'],
     aboutLabel: 'education & experience'
   },
- skills: [
-  'Python',
-  'TypeScript',
-  'JavaScript',
-  'C++',
-  'React',
-  'Next.js',
-  'Node.js',
-  'Express.js',
-  'PostgreSQL',
-  'MongoDB',
-  'REST APIs',
-  'Git & GitHub',
-  'AI/LLM Integration',
-],  projects: [
+  skills: [
+    'Backend Architecture',
+    'LLM Integration',
+    'AI Security',
+    'Voice & Transcription Models',
+    'REST APIs',
+    'Evaluation Pipelines',
+    'Node.js',
+    'Express.js',
+    'Python',
+    'FastAPI',
+    'TypeScript',
+    'PostgreSQL',
+    'MongoDB',
+    'JavaScript',
+    'C++',
+    'Git & GitHub',
+    'React',
+    'Next.js'
+  ],
+  projects: [
     {
       id: 1,
       title: 'Visor',
       shortTitle: 'Visor',
       image: '/visor.png',
-      description: 'Visor (AI Security Gateway) is a REST-based LLM security layer that intercepts AI requests, detects prompt injection, jailbreaks, malicious prompts, and sensitive-data leakage, and enforces security policies across the pre-LLM and post-LLM inference pipeline. Built with Node.js/Express.js, MongoDB, and Groq LLM inference with asynchronous request processing and automated security testing.',
+      description: 'LLM security gateway. Visor sits between applications and language models and inspects every request on the way in and every response on the way out. It catches prompt injection, jailbreaks, malicious prompts, and sensitive-data leakage, then enforces security policy at both ends of the inference pipeline. Built as a REST service on Node.js and Express with MongoDB, Groq for LLM inference, asynchronous request processing, and automated security testing.',
       github: 'https://github.com/dhruvmehta221105/Visor',
-      tech: ['LLM Security', 'AI Gateway', 'Prompt Injection', 'Jailbreak Detection', 'DLP', 'Threat Detection', 'Policy Enforcement', 'REST API', 'Node.js', 'Express.js', 'MongoDB', 'Groq'],
+      tech: ['LLM Security', 'AI Gateway', 'Prompt Injection', 'Jailbreak Detection', 'DLP', 'Policy Enforcement', 'Node.js', 'Express.js', 'MongoDB', 'Groq'],
       highlights: [
         '2-stage request inspection pipeline',
         '2-phase security policy enforcement'
@@ -91,13 +97,14 @@ export const portfolioData = {
       title: 'GitHired',
       shortTitle: 'GitHired',
       image: '/githired.png',
-      description: 'GitHired is an AI-powered interview preparation platform for realistic mock interviews, company-wise DSA practice, and actionable candidate feedback. It combines adaptive technical questioning, voice and text interaction, and KiKo, a personalised interview-preparation chatbot, through a Node.js/Express.js REST API with MongoDB and React.js.',
+      description: 'AI interview preparation platform. GitHired runs realistic mock technical interviews and gives candidates feedback they can act on. Questioning adapts to each answer, candidates can respond by voice or text, and company-wise DSA practice sits alongside it. KiKo, a personalised chatbot, guides preparation between sessions. Everything runs through a Node.js and Express REST API with MongoDB and a React front end, with OpenAI for orchestration and Whisper for speech-to-text.',
       github: 'https://github.com/dhruvmehta221105/GitHired',
-      tech: ['AI Interviews', 'Company-wise DSA', 'KiKo Chatbot', 'Adaptive Questioning', 'OpenAI', 'Whisper STT', 'Evaluation Pipeline', 'REST API', 'Node.js', 'MongoDB', 'React.js'],
+      tech: ['AI Interviews', 'Evaluation Pipeline', 'OpenAI', 'Whisper STT', 'REST API', 'Node.js', 'MongoDB', 'React.js'],
       highlights: [
         'Company-specific DSA question practice',
         'KiKo personalised chatbot',
-        'Voice + text interaction'
+        'Voice + text interaction',
+        'Adaptive questioning'
       ]
     }
   ] satisfies Project[],
@@ -109,7 +116,7 @@ export const portfolioData = {
   research: {
     venue: 'Springer ICCCN 2025',
     title: 'Building the Decentralized Future: Blockchain Innovation with Ethereum at the Core',
-    description: 'Published and presented research focused on blockchain, Ethereum, and Web3 technologies.',
+    description: 'Published and presented research on Ethereum and decentralized systems, work that shaped how I think about trust, consensus, and what a system can guarantee without a central authority.',
     recognition: 'Awarded First Prize among international research presentations at the Springer International Conference organized in collaboration with Manchester Metropolitan University, UK.',
     url: 'https://link.springer.com/chapter/10.1007/978-3-032-21499-7_27'
   } satisfies Research,
@@ -134,7 +141,7 @@ export const portfolioData = {
       role: 'Vice President, Operations',
       company: 'E-Cell, Bennett University',
       date: 'Sep 2026 - Present',
-      description: 'Coordinate programs and cross-functional teams for entrepreneurship initiatives.',
+      description: 'Run operations for entrepreneurship programs, coordinating teams, timelines, and execution across initiatives.',
       bullets: []
     },
     {
@@ -153,7 +160,7 @@ export const portfolioData = {
     }
   ] as Experience[],
   contact: {
-    message: 'I am currently open to internships and junior developer opportunities. If you have an exciting project, a role that fits my profile, or just want to connect, feel free to reach out!',
+    message: "I'm looking for internships in backend engineering, AI infrastructure, and forward deployed engineering, where I can work close to real problems and real users. If you're building something where AI has to hold up in production, I'd like to hear about it.",
     email: 'dhruv.mehta3141@gmail.com',
     phone: '+91 7986692577',
     phoneHref: 'tel:7986692577',

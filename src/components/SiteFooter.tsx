@@ -153,7 +153,7 @@ export default function SiteFooter({
           {/* Right Section - CTA */}
           <div className="modern-footer-cta">
             <h2 className="modern-footer-cta-title">
-              Let&apos;s build together. Waiting to connect.
+              Let&apos;s build something that holds up.
             </h2>
             <div className="modern-footer-cta-action">
               <a
@@ -208,7 +208,7 @@ export default function SiteFooter({
             &copy;{currentYear}
           </div>
           <div className="modern-footer-credit">
-            {person.name} &middot; Software Developer
+            {person.name} &middot; Backend Engineer for AI Systems
           </div>
         </div>
       </div>

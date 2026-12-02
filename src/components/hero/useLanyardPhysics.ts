@@ -1,29 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
-type Particle = {
+type RopeNode = {
   x: number;
   y: number;
   oldX: number;
   oldY: number;
+  prevX: number;
+  prevY: number;
   pinned?: boolean;
 };
 
-type Constraint = {
-  a: Particle;
-  b: Particle;
-  length: number;
-  stiffness: number;
-  maxLength?: number;
-};
-
-type TwistParticle = {
-  angle: number;
-  oldAngle: number;
+type Point2D = {
+  x: number;
+  y: number;
 };
 
 type DragTarget =
-  | { kind: 'card'; u: number; v: number }
+  | { kind: 'card'; dxLocal: number; dyLocal: number }
   | { kind: 'rope'; index: number };
 
 type PointerDrag = {
@@ -32,6 +26,9 @@ type PointerDrag = {
   startY: number;
   x: number;
   y: number;
+  vx: number;
+  vy: number;
+  lastMoveAt: number;
   startedAt: number;
   maxDistance: number;
   target: DragTarget;
@@ -39,272 +36,217 @@ type PointerDrag = {
 };
 
 type Simulation = {
-  rope: Particle[];
-  twist: TwistParticle[];
-  card: [Particle, Particle, Particle, Particle];
-  ropeConstraints: Constraint[];
-  cardConstraints: Constraint[];
-  attachmentConstraints: Constraint[];
+  cardOnly: boolean;
+  rope: RopeNode[];
+  interpRope: Point2D[];
+  samples: Point2D[];
+  upper: Point2D[];
+  lower: Point2D[];
+  theta: number;
+  prevTheta: number;
+  omega: number;
+  claspVx: number;
+  mobileOffsetX: number;
+  mobileOffsetY: number;
+  mobileTiltX: number;
+  mobileTiltY: number;
+  anchorX: number;
+  anchorY: number;
+  restLength: number;
+  hookOffset: number;
+  slotY: number;
+  cardWidth: number;
+  cardHeight: number;
   width: number;
   worldHeight: number;
   scale: number;
-  cardWidth: number;
-  cardHeight: number;
+  dirtyMinX: number;
+  dirtyMaxX: number;
+  dirtyMaxY: number;
+  idleFrames: number;
 };
 
 type LanyardRefs = {
   heroRef: RefObject<HTMLElement | null>;
 };
 
-const ROPE_PARTICLE_COUNT = 9;
-const ROPE_SEGMENT_COUNT = ROPE_PARTICLE_COUNT - 1;
-const ROPE_REST_LENGTH = 34;
-const CARD_WIDTH = 300;
-const CARD_HEIGHT = 430;
-const FIXED_STEP = 1 / 60;
-const MAX_STEPS_PER_FRAME = 5;
-const GRAVITY = 1400;
-const DAMPING = 0.992;
-const WALL_RESTITUTION = 0.4;
-const MAX_ROPE_STRETCH = 2.4;
+const ROPE_NODE_COUNT = 7;
+const ROPE_SEGMENT_COUNT = ROPE_NODE_COUNT - 1;
+const ROPE_REST_LENGTH = 22.5;
+const CARD_WIDTH = 288;
+const CARD_HEIGHT = 404;
+const SLOT_Y = 17;
+const HOOK_OFFSET = 18;
+const SUBDIVISIONS = 6;
+const SAMPLE_COUNT = ROPE_SEGMENT_COUNT * SUBDIVISIONS + 1;
 
-const makeParticle = (x: number, y: number, pinned = false): Particle => ({
-  x,
-  y,
-  oldX: x,
-  oldY: y,
-  pinned,
-});
+const FIXED_STEP = 1 / 120;
+const MAX_STEPS_PER_FRAME = 8;
+const GRAVITY = 1750;
+const ROPE_DAMPING = Math.exp(-5.5 * FIXED_STEP);
+const CARD_ANGULAR_DAMPING = Math.exp(-4.8 * FIXED_STEP);
+const SOLVER_ITERATIONS = 12;
 
-function solveConstraint(constraint: Constraint): void {
-  const { a, b, length, stiffness, maxLength } = constraint;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const currentLength = Math.hypot(dx, dy);
-  if (currentLength < 0.0001) return;
-
-  const isOverstretched = maxLength !== undefined && currentLength > maxLength;
-  const targetLength =
-    maxLength !== undefined && currentLength > maxLength ? maxLength : length;
-  const correction = currentLength - targetLength;
-  const strength = isOverstretched ? 0.35 : stiffness;
-  const inverseA = a.pinned ? 0 : 1;
-  const inverseB = b.pinned ? 0 : 1;
-  const inverseTotal = inverseA + inverseB;
-  if (inverseTotal === 0) return;
-
-  const offsetX = (dx / currentLength) * correction * strength;
-  const offsetY = (dy / currentLength) * correction * strength;
-  a.x += offsetX * (inverseA / inverseTotal);
-  a.y += offsetY * (inverseA / inverseTotal);
-  b.x -= offsetX * (inverseB / inverseTotal);
-  b.y -= offsetY * (inverseB / inverseTotal);
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
 }
 
-function constrainAxis(
-  particle: Particle,
-  axis: 'x' | 'y',
-  minimum: number,
-  maximum: number,
-): void {
-  const previousAxis = axis === 'x' ? 'oldX' : 'oldY';
-  const value = particle[axis];
-  if (value < minimum) {
-    const velocity = value - particle[previousAxis];
-    particle[axis] = minimum;
-    particle[previousAxis] = minimum - Math.abs(velocity) * WALL_RESTITUTION;
-  } else if (value > maximum) {
-    const velocity = value - particle[previousAxis];
-    particle[axis] = maximum;
-    particle[previousAxis] = maximum + Math.abs(velocity) * WALL_RESTITUTION;
-  }
+function makeNode(x: number, y: number, pinned = false): RopeNode {
+  return { x, y, oldX: x, oldY: y, prevX: x, prevY: y, pinned };
 }
 
-function cardAngle(card: Simulation['card']): number {
-  return Math.atan2(card[1].y - card[0].y, card[1].x - card[0].x);
-}
-
-function getCardPoint(
-  card: Simulation['card'],
-  u: number,
-  v: number,
-): { x: number; y: number } {
-  const weights = [
-    (1 - u) * (1 - v),
-    u * (1 - v),
-    u * v,
-    (1 - u) * v,
-  ];
-
-  return card.reduce(
-    (point, corner, index) => ({
-      x: point.x + corner.x * weights[index],
-      y: point.y + corner.y * weights[index],
-    }),
-    { x: 0, y: 0 },
+function catmullRom(a: number, b: number, c: number, d: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * b +
+      (-a + c) * t +
+      (2 * a - 5 * b + 4 * c - d) * t2 +
+      (-a + 3 * b - 3 * c + d) * t3)
   );
 }
 
-function angleDifference(from: number, to: number): number {
-  let difference = (to - from + Math.PI) % (Math.PI * 2);
-  if (difference < 0) difference += Math.PI * 2;
-  return difference - Math.PI;
+function getCardPlacement(
+  claspX: number,
+  claspY: number,
+  theta: number,
+  sim: Simulation,
+): { pivotX: number; pivotY: number; topLeftX: number; topLeftY: number } {
+  const sin = Math.sin(theta);
+  const cos = Math.cos(theta);
+  // Card hangs downward along (-sin, cos) in CSS clockwise rotation coordinates
+  const pivotX = claspX - sin * sim.hookOffset;
+  const pivotY = claspY + cos * sim.hookOffset;
+  const halfW = sim.cardWidth * 0.5;
+  const topLeftX = pivotX - halfW * cos + sim.slotY * sin;
+  const topLeftY = pivotY - halfW * sin - sim.slotY * cos;
+  return { pivotX, pivotY, topLeftX, topLeftY };
 }
 
-type RibbonSample = {
-  x: number;
-  y: number;
-  angle: number;
-};
+function drawPlainStrap(ctx: CanvasRenderingContext2D, sim: Simulation): void {
+  const { interpRope, samples, upper, lower, scale } = sim;
+  let writeIdx = 0;
 
-function sampleRibbon(rope: Particle[], twist: TwistParticle[]): RibbonSample[] {
-  const samples: RibbonSample[] = [];
-  const subdivisions = 8;
+  for (let seg = 0; seg < interpRope.length - 1; seg += 1) {
+    const p0 = interpRope[Math.max(0, seg - 1)];
+    const p1 = interpRope[seg];
+    const p2 = interpRope[seg + 1];
+    const p3 = interpRope[Math.min(interpRope.length - 1, seg + 2)];
 
-  for (let segment = 0; segment < rope.length - 1; segment += 1) {
-    const p0 = rope[Math.max(0, segment - 1)];
-    const p1 = rope[segment];
-    const p2 = rope[segment + 1];
-    const p3 = rope[Math.min(rope.length - 1, segment + 2)];
-    const twistDelta = angleDifference(twist[segment].angle, twist[segment + 1].angle);
-
-    for (let step = 0; step < subdivisions; step += 1) {
-      const t = step / subdivisions;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      const interpolate = (a: number, b: number, c: number, d: number): number =>
-        0.5 * (
-          2 * b +
-          (-a + c) * t +
-          (2 * a - 5 * b + 4 * c - d) * t2 +
-          (-a + 3 * b - 3 * c + d) * t3
-        );
-
-      samples.push({
-        x: interpolate(p0.x, p1.x, p2.x, p3.x),
-        y: interpolate(p0.y, p1.y, p2.y, p3.y),
-        angle: twist[segment].angle + twistDelta * t,
-      });
+    for (let step = 0; step < SUBDIVISIONS; step += 1) {
+      const t = step / SUBDIVISIONS;
+      samples[writeIdx].x = catmullRom(p0.x, p1.x, p2.x, p3.x, t);
+      samples[writeIdx].y = catmullRom(p0.y, p1.y, p2.y, p3.y, t);
+      writeIdx += 1;
     }
   }
+  const last = interpRope[interpRope.length - 1];
+  samples[writeIdx].x = last.x;
+  samples[writeIdx].y = last.y;
 
-  const lastRopePoint = rope[rope.length - 1];
-  const lastTwist = twist[twist.length - 1];
-  samples.push({ x: lastRopePoint.x, y: lastRopePoint.y, angle: lastTwist.angle });
-  return samples;
-}
+  const halfWidth = 12.5 * scale;
+  const count = samples.length;
 
-function drawRibbon(
-  ctx: CanvasRenderingContext2D,
-  rope: Particle[],
-  twist: TwistParticle[],
-  scale: number,
-): void {
-  const samples = sampleRibbon(rope, twist);
-  const upper: { x: number; y: number }[] = [];
-  const lower: { x: number; y: number }[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const prev = samples[Math.max(0, i - 1)];
+    const next = samples[Math.min(count - 1, i + 1)];
+    const tx = next.x - prev.x;
+    const ty = next.y - prev.y;
+    const tLen = Math.max(0.0001, Math.hypot(tx, ty));
+    const nx = -ty / tLen;
+    const ny = tx / tLen;
 
-  samples.forEach((sample, index) => {
-    const previous = samples[Math.max(0, index - 1)];
-    const next = samples[Math.min(samples.length - 1, index + 1)];
-    const tangentX = next.x - previous.x;
-    const tangentY = next.y - previous.y;
-    const tangentLength = Math.max(0.0001, Math.hypot(tangentX, tangentY));
-    const normalX = -tangentY / tangentLength;
-    const normalY = tangentX / tangentLength;
-    const visibleWidth = 22 * scale * (0.14 + 0.86 * Math.abs(Math.cos(sample.angle)));
-    const halfWidth = visibleWidth / 2;
-    upper.push({ x: sample.x + normalX * halfWidth, y: sample.y + normalY * halfWidth });
-    lower.push({ x: sample.x - normalX * halfWidth, y: sample.y - normalY * halfWidth });
-  });
-
-  for (let index = 0; index < samples.length - 1; index += 1) {
-    const phase = (samples[index].angle + samples[index + 1].angle) / 2;
-    const gradient = ctx.createLinearGradient(
-      upper[index].x,
-      upper[index].y,
-      lower[index + 1].x,
-      lower[index + 1].y,
-    );
-    if (Math.cos(phase) >= 0) {
-      gradient.addColorStop(0, '#393a3d');
-      gradient.addColorStop(0.45, '#151618');
-      gradient.addColorStop(1, '#080808');
-    } else {
-      gradient.addColorStop(0, '#080808');
-      gradient.addColorStop(0.55, '#17181a');
-      gradient.addColorStop(1, '#414246');
-    }
-
-    ctx.beginPath();
-    ctx.moveTo(upper[index].x, upper[index].y);
-    ctx.lineTo(upper[index + 1].x, upper[index + 1].y);
-    ctx.lineTo(lower[index + 1].x, lower[index + 1].y);
-    ctx.lineTo(lower[index].x, lower[index].y);
-    ctx.closePath();
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = Math.max(0.35, 0.65 * scale);
-    ctx.stroke();
+    upper[i].x = samples[i].x + nx * halfWidth;
+    upper[i].y = samples[i].y + ny * halfWidth;
+    lower[i].x = samples[i].x - nx * halfWidth;
+    lower[i].y = samples[i].y - ny * halfWidth;
   }
 
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-  ctx.font = `700 ${7 * scale}px Arial, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  let distanceSinceLabel = 0;
-  const labelSpacing = 90 * scale;
-  for (let index = 0; index < samples.length - 1; index += 1) {
-    const from = samples[index];
-    const to = samples[index + 1];
-    const segmentLength = Math.hypot(to.x - from.x, to.y - from.y);
-    distanceSinceLabel += segmentLength;
-    if (distanceSinceLabel < labelSpacing) continue;
-
-    const angle = Math.atan2(to.y - from.y, to.x - from.x) +
-      (Math.cos((from.angle + to.angle) / 2) < 0 ? Math.PI : 0);
-    ctx.save();
-    ctx.translate((from.x + to.x) / 2, (from.y + to.y) / 2);
-    ctx.rotate(angle);
-    ctx.fillText('DHRUV MEHTA', 0, 0);
-    ctx.restore();
-    distanceSinceLabel = 0;
+  // Single continuous plain dark fabric ribbon polygon
+  ctx.beginPath();
+  ctx.moveTo(upper[0].x, upper[0].y);
+  for (let i = 1; i < count; i += 1) {
+    ctx.lineTo(upper[i].x, upper[i].y);
   }
-  ctx.restore();
+  for (let i = count - 1; i >= 0; i -= 1) {
+    ctx.lineTo(lower[i].x, lower[i].y);
+  }
+  ctx.closePath();
+
+  const clasp = interpRope[interpRope.length - 1];
+  const strapGrad = ctx.createLinearGradient(
+    clasp.x - halfWidth,
+    0,
+    clasp.x + halfWidth,
+    0,
+  );
+  strapGrad.addColorStop(0, '#101114');
+  strapGrad.addColorStop(0.5, '#202226');
+  strapGrad.addColorStop(1, '#101114');
+  ctx.fillStyle = strapGrad;
+  ctx.fill();
+
+  // Subtle woven edge trim along left and right borders
+  ctx.beginPath();
+  ctx.moveTo(upper[0].x, upper[0].y);
+  for (let i = 1; i < count; i += 1) {
+    ctx.lineTo(upper[i].x, upper[i].y);
+  }
+  ctx.moveTo(lower[0].x, lower[0].y);
+  for (let i = 1; i < count; i += 1) {
+    ctx.lineTo(lower[i].x, lower[i].y);
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = Math.max(0.5, 0.8 * scale);
+  ctx.stroke();
 }
 
 function drawClasp(
   ctx: CanvasRenderingContext2D,
-  rope: Particle[],
-  scale: number,
+  sim: Simulation,
+  theta: number,
 ): void {
-  const clasp = rope[rope.length - 1];
-  const previous = rope[rope.length - 2];
-  const angle = Math.atan2(clasp.y - previous.y, clasp.x - previous.x) - Math.PI / 2;
+  const { interpRope, scale } = sim;
+  const clasp = interpRope[interpRope.length - 1];
+  const prev = interpRope[interpRope.length - 2];
+  const ropeAngle = Math.atan2(clasp.y - prev.y, clasp.x - prev.x) - Math.PI / 2;
+  const claspAngle = ropeAngle * 0.4 + theta * 0.6;
 
   ctx.save();
   ctx.translate(clasp.x, clasp.y);
-  ctx.rotate(angle);
+  ctx.rotate(claspAngle);
+
+  // Silver hook dipping cleanly into the card's recessed slot
   ctx.beginPath();
-  ctx.arc(0, -8 * scale, 5 * scale, 0, Math.PI * 2);
-  ctx.strokeStyle = '#bfc3c8';
-  ctx.lineWidth = 2 * scale;
+  ctx.roundRect(-3.8 * scale, 4 * scale, 7.6 * scale, 16 * scale, 3.8 * scale);
+  ctx.fillStyle = '#aeb3ba';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(20, 22, 26, 0.75)';
+  ctx.lineWidth = 0.9 * scale;
   ctx.stroke();
 
-  const metal = ctx.createLinearGradient(-9 * scale, 0, 9 * scale, 0);
-  metal.addColorStop(0, '#686d73');
-  metal.addColorStop(0.45, '#e3e5e8');
-  metal.addColorStop(1, '#747980');
-  ctx.fillStyle = metal;
+  // Brushed silver rectangular clamp gripping the strap end
+  const clampGrad = ctx.createLinearGradient(-13.5 * scale, 0, 13.5 * scale, 0);
+  clampGrad.addColorStop(0, '#6c7178');
+  clampGrad.addColorStop(0.35, '#e2e5e9');
+  clampGrad.addColorStop(0.65, '#cfd3d8');
+  clampGrad.addColorStop(1, '#686d74');
+
+  ctx.fillStyle = clampGrad;
   ctx.beginPath();
-  ctx.roundRect(-9 * scale, -2 * scale, 18 * scale, 26 * scale, 5 * scale);
+  ctx.roundRect(-13.5 * scale, -8 * scale, 27 * scale, 14.5 * scale, 3.5 * scale);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(35, 38, 42, 0.8)';
-  ctx.lineWidth = 1 * scale;
+  ctx.strokeStyle = 'rgba(24, 26, 30, 0.8)';
+  ctx.lineWidth = 0.9 * scale;
   ctx.stroke();
+
+  // Subtle center rivet
+  ctx.beginPath();
+  ctx.arc(0, -0.5 * scale, 2 * scale, 0, Math.PI * 2);
+  ctx.fillStyle = '#474b52';
+  ctx.fill();
+
   ctx.restore();
 }
 
@@ -313,6 +255,8 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
+  const glareRef = useRef<HTMLDivElement>(null);
   const flippedRef = useRef(false);
   const dragRef = useRef<PointerDrag | null>(null);
   const [flipped, setFlipped] = useState(false);
@@ -323,48 +267,132 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     const cardElement = cardRef.current;
+    const tiltElement = tiltRef.current;
+    const glareElement = glareRef.current;
     if (!column || !stage || !canvas || !cardElement) return;
     const eventRoot = hero ?? column;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Unable to create the lanyard canvas context.');
 
-    let visible = false;
+    let visible = true;
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reducedMotion = motionQuery.matches;
     let frameId = 0;
     let lastTimestamp = 0;
     let accumulator = 0;
-    let pixelRatio = window.devicePixelRatio || 1;
+    let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     let simulation: Simulation | null = null;
     let stageWidth = 0;
     let stageHeight = 0;
 
+    const wakeLoop = () => {
+      if (simulation) simulation.idleFrames = 0;
+      if (visible && !reducedMotion && simulation && frameId === 0) {
+        lastTimestamp = 0;
+        frameId = requestAnimationFrame(runFrame);
+      }
+    };
+
     const flipCard = () => {
       flippedRef.current = !flippedRef.current;
       setFlipped(flippedRef.current);
+      if (simulation && !reducedMotion) {
+        if (simulation.cardOnly) {
+          simulation.mobileTiltY += flippedRef.current ? 8 : -8;
+        } else {
+          simulation.omega += flippedRef.current ? 0.35 : -0.35;
+        }
+      }
+      wakeLoop();
     };
 
-    const updateCardTransform = () => {
-      if (!simulation || !cardElement) return;
-      const topLeft = simulation.card[0];
-      const angle = cardAngle(simulation.card);
-      const shadowOffset = Math.sin(angle) * 18;
-      cardElement.style.transform = `translate3d(${topLeft.x}px, ${topLeft.y}px, 0) rotate(${angle}rad)`;
-      cardElement.style.setProperty('--lanyard-shadow-x', `${shadowOffset}px`);
-      cardElement.style.setProperty('--lanyard-glare-angle', `${135 + angle * 20}deg`);
-      cardElement.style.setProperty('--lanyard-scale', String(simulation.scale));
-      cardElement.style.width = `${simulation.cardWidth}px`;
-      cardElement.style.height = `${simulation.cardHeight}px`;
+    const updateCardDOM = (sim: Simulation, theta: number) => {
+      if (sim.cardOnly) {
+        const baseLeft = sim.width * 0.5 - sim.cardWidth * 0.5;
+        const baseTop = 8;
+        const tx = baseLeft + sim.mobileOffsetX;
+        const ty = baseTop + sim.mobileOffsetY;
+        const rot = clamp(sim.mobileOffsetX * 0.0014, -0.1, 0.1);
+
+        cardElement.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(4)}rad)`;
+
+        if (tiltElement) {
+          tiltElement.style.transform = `rotateY(${sim.mobileTiltY.toFixed(2)}deg) rotateX(${sim.mobileTiltX.toFixed(2)}deg)`;
+        }
+
+        if (glareElement) {
+          const glareShiftX = clamp(sim.mobileTiltY * 4, -60, 60);
+          glareElement.style.transform = `translate3d(${glareShiftX.toFixed(1)}px, 0, 0)`;
+        }
+        return;
+      }
+
+      const clasp = sim.interpRope[sim.interpRope.length - 1];
+      const { topLeftX, topLeftY } = getCardPlacement(clasp.x, clasp.y, theta, sim);
+
+      cardElement.style.transform = `translate3d(${topLeftX.toFixed(2)}px, ${topLeftY.toFixed(2)}px, 0) rotate(${theta.toFixed(4)}rad)`;
+
+      if (tiltElement) {
+        const yawDeg = clamp(-sim.omega * 3.2, -12, 12);
+        const pitchDeg = clamp(Math.abs(theta) * 4, 0, 5);
+        tiltElement.style.transform = `rotateY(${yawDeg.toFixed(2)}deg) rotateX(${pitchDeg.toFixed(2)}deg)`;
+      }
+
+      if (glareElement) {
+        const glareShiftX = clamp(Math.sin(theta) * 48 - sim.omega * 8, -60, 60);
+        glareElement.style.transform = `translate3d(${glareShiftX.toFixed(1)}px, 0, 0)`;
+      }
     };
 
-    const render = () => {
+    const render = (alpha = 1) => {
       if (!simulation) return;
-      const { rope, scale, worldHeight, width } = simulation;
-      ctx.clearRect(0, 0, width, worldHeight);
-      drawRibbon(ctx, rope, simulation.twist, scale);
-      drawClasp(ctx, rope, scale);
-      updateCardTransform();
+      const sim = simulation;
+
+      if (sim.cardOnly) {
+        updateCardDOM(sim, 0);
+        return;
+      }
+
+      for (let i = 0; i < sim.rope.length; i += 1) {
+        const node = sim.rope[i];
+        sim.interpRope[i].x = node.prevX + (node.x - node.prevX) * alpha;
+        sim.interpRope[i].y = node.prevY + (node.y - node.prevY) * alpha;
+      }
+      const theta = sim.prevTheta + (sim.theta - sim.prevTheta) * alpha;
+
+      // Clear only the dirty band covering the strap + clasp
+      let minX = sim.width;
+      let maxX = 0;
+      let maxY = 0;
+      for (let i = 0; i < sim.interpRope.length; i += 1) {
+        const p = sim.interpRope[i];
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+
+      const padX = 34 * sim.scale;
+      const padY = 36 * sim.scale;
+      const curMinX = Math.max(0, Math.floor(minX - padX));
+      const curMaxX = Math.min(sim.width, Math.ceil(maxX + padX));
+      const curMaxY = Math.min(sim.worldHeight, Math.ceil(maxY + padY));
+
+      const clearMinX = Math.min(sim.dirtyMinX, curMinX);
+      const clearMaxX = Math.max(sim.dirtyMaxX, curMaxX);
+      const clearMaxY = Math.max(sim.dirtyMaxY, curMaxY);
+
+      if (clearMaxX > clearMinX && clearMaxY > 0) {
+        ctx.clearRect(clearMinX, 0, clearMaxX - clearMinX, clearMaxY);
+      }
+
+      sim.dirtyMinX = curMinX;
+      sim.dirtyMaxX = curMaxX;
+      sim.dirtyMaxY = curMaxY;
+
+      drawPlainStrap(ctx, sim);
+      drawClasp(ctx, sim, theta);
+      updateCardDOM(sim, theta);
     };
 
     const createSimulation = (width: number, height: number): void => {
@@ -372,207 +400,270 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
 
       stageWidth = width;
       stageHeight = height;
-      pixelRatio = window.devicePixelRatio || 1;
-      const scale = window.innerWidth < 640 ? 260 / CARD_WIDTH : 1;
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+      const viewportWidth = window.innerWidth || width;
+      const viewportHeight = window.innerHeight || height;
+      const isDesktop = viewportWidth >= 1024;
+      const isMobile = viewportWidth < 768;
+
+      let scale = 1;
+      if (isMobile) {
+        scale = clamp((width - 28) / CARD_WIDTH, 0.78, 1);
+      } else if (isDesktop) {
+        const widthScale = clamp((width * 0.42) / CARD_WIDTH, 0.78, 1.08);
+        const heightScale = clamp((viewportHeight - 185) / CARD_HEIGHT, 0.78, 1.08);
+        scale = Math.min(widthScale, heightScale);
+      } else {
+        scale = clamp((width - 48) / CARD_WIDTH, 0.84, 1);
+      }
+
       const cardWidth = CARD_WIDTH * scale;
       const cardHeight = CARD_HEIGHT * scale;
       const restLength = ROPE_REST_LENGTH * scale;
-      const worldHeight = Math.max(
-        height,
-        Math.ceil(ROPE_SEGMENT_COUNT * restLength + cardHeight + 40),
-      );
-      const backingWidth = Math.round(width * pixelRatio);
-      const backingHeight = Math.round(worldHeight * pixelRatio);
+      const hookOffset = HOOK_OFFSET * scale;
+      const slotY = SLOT_Y * scale;
+      const anchorY = -4;
+      const ropeSpan = ROPE_SEGMENT_COUNT * restLength;
+      const restingClaspY = anchorY + ropeSpan;
+      const restingCardTopY = restingClaspY + hookOffset - slotY;
 
-      canvas.width = backingWidth;
-      canvas.height = backingHeight;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${worldHeight}px`;
-      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      column.style.setProperty('--lanyard-world-height', `${worldHeight}px`);
+      const worldHeight = isMobile
+        ? Math.ceil(8 + cardHeight + 48 * scale)
+        : isDesktop
+          ? Math.max(height, Math.ceil(restingCardTopY + cardHeight + 56))
+          : Math.ceil(restingCardTopY + cardHeight + 50 * scale);
 
-      const anchorPosition = window.innerWidth >= 1024 ? width * 0.82 : width / 2;
-      column.style.setProperty('--lanyard-anchor-x', `${anchorPosition}px`);
-      const anchorY = -24;
-      const rope = Array.from({ length: ROPE_PARTICLE_COUNT }, (_, index) =>
-        makeParticle(anchorPosition, anchorY + index * restLength, index === 0),
-      );
-      const twist = Array.from({ length: ROPE_PARTICLE_COUNT }, () => ({
-        angle: 0,
-        oldAngle: 0,
-      }));
-      const clasp = rope[rope.length - 1];
-      const restingTopY = clasp.y + 14 * scale;
-      column.style.setProperty(
-        '--lanyard-caption-y',
-        `${restingTopY + cardHeight + 24 * scale}px`,
-      );
-      const initialTopY = reducedMotion ? restingTopY : restingTopY - 160 * scale;
-      const initialAngle = reducedMotion ? (3 * Math.PI) / 180 : 0.06;
-      const halfWidth = cardWidth / 2;
-      const cos = Math.cos(initialAngle);
-      const sin = Math.sin(initialAngle);
-      const cardCenterX = anchorPosition;
-      const cardCenterY = initialTopY;
-      const card: Simulation['card'] = [
-        makeParticle(cardCenterX - halfWidth * cos, cardCenterY - halfWidth * sin),
-        makeParticle(cardCenterX + halfWidth * cos, cardCenterY + halfWidth * sin),
-        makeParticle(
-          cardCenterX + halfWidth * cos - cardHeight * sin,
-          cardCenterY + halfWidth * sin + cardHeight * cos,
-        ),
-        makeParticle(
-          cardCenterX - halfWidth * cos - cardHeight * sin,
-          cardCenterY - halfWidth * sin + cardHeight * cos,
-        ),
-      ];
-
-      const ropeConstraints: Constraint[] = [];
-      for (let index = 0; index < ROPE_SEGMENT_COUNT; index += 1) {
-        ropeConstraints.push({
-          a: rope[index],
-          b: rope[index + 1],
-          length: restLength,
-          stiffness: 0.18,
-          maxLength: restLength * MAX_ROPE_STRETCH,
-        });
+      if (isMobile) {
+        canvas.style.display = 'none';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      } else {
+        canvas.style.display = 'block';
+        const backingWidth = Math.round(width * pixelRatio);
+        const backingHeight = Math.round(worldHeight * pixelRatio);
+        canvas.width = backingWidth;
+        canvas.height = backingHeight;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${worldHeight}px`;
+        ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       }
 
-      const diagonal = Math.hypot(cardWidth, cardHeight);
-      const cardConstraints: Constraint[] = [
-        { a: card[0], b: card[1], length: cardWidth, stiffness: 1 },
-        { a: card[1], b: card[2], length: cardHeight, stiffness: 1 },
-        { a: card[2], b: card[3], length: cardWidth, stiffness: 1 },
-        { a: card[3], b: card[0], length: cardHeight, stiffness: 1 },
-        { a: card[0], b: card[2], length: diagonal, stiffness: 1 },
-        { a: card[1], b: card[3], length: diagonal, stiffness: 1 },
-      ];
-      const attachmentLength = Math.hypot(cardWidth / 2, 14 * scale);
-      const attachmentConstraints: Constraint[] = [
-        { a: clasp, b: card[0], length: attachmentLength, stiffness: 1 },
-        { a: clasp, b: card[1], length: attachmentLength, stiffness: 1 },
-      ];
+      column.style.setProperty('--lanyard-world-height', `${worldHeight}px`);
+
+      const anchorX = isDesktop
+        ? Math.min(width * 0.78, width - cardWidth * 0.5 - 20)
+        : width * 0.5;
+      column.style.setProperty('--lanyard-anchor-x', `${anchorX}px`);
+
+      const captionY = isMobile
+        ? Math.round(8 + cardHeight + 18 * scale)
+        : Math.round(restingCardTopY + cardHeight + 20 * scale);
+      column.style.setProperty('--lanyard-caption-y', `${captionY}px`);
+
+      cardElement.style.setProperty('--lanyard-scale', String(scale));
+      cardElement.style.width = `${cardWidth}px`;
+      cardElement.style.height = `${cardHeight}px`;
+
+      const rope = Array.from({ length: ROPE_NODE_COUNT }, (_, index) =>
+        makeNode(anchorX, anchorY + index * restLength, index === 0),
+      );
+
+      const initialTheta = reducedMotion || isMobile ? 0 : -0.045;
 
       simulation = {
+        cardOnly: isMobile,
         rope,
-        twist,
-        card,
-        ropeConstraints,
-        cardConstraints,
-        attachmentConstraints,
+        interpRope: rope.map((p) => ({ x: p.x, y: p.y })),
+        samples: Array.from({ length: SAMPLE_COUNT }, () => ({ x: anchorX, y: anchorY })),
+        upper: Array.from({ length: SAMPLE_COUNT }, () => ({ x: anchorX, y: anchorY })),
+        lower: Array.from({ length: SAMPLE_COUNT }, () => ({ x: anchorX, y: anchorY })),
+        theta: initialTheta,
+        prevTheta: initialTheta,
+        omega: 0,
+        claspVx: 0,
+        mobileOffsetX: 0,
+        mobileOffsetY: 0,
+        mobileTiltX: 0,
+        mobileTiltY: 0,
+        anchorX,
+        anchorY,
+        restLength,
+        hookOffset,
+        slotY,
+        cardWidth,
+        cardHeight,
         width,
         worldHeight,
         scale,
-        cardWidth,
-        cardHeight,
+        dirtyMinX: 0,
+        dirtyMaxX: width,
+        dirtyMaxY: worldHeight,
+        idleFrames: 0,
       };
-      cardElement.style.setProperty('--lanyard-scale', String(scale));
-      render();
+
+      render(1);
     };
 
-    const applyPointerDrag = (): void => {
-      if (!simulation) return;
+    const step = (sim: Simulation): void => {
       const drag = dragRef.current;
-      if (!drag) return;
 
-      if (drag.target.kind === 'rope') {
-        const particle = simulation.rope[drag.target.index];
-        const dx = (drag.x - particle.x) * 0.35;
-        const dy = (drag.y - particle.y) * 0.35;
-        particle.x += dx;
-        particle.y += dy;
-        particle.oldX += dx;
-        particle.oldY += dy;
+      if (sim.cardOnly) {
+        if (drag && drag.target.kind === 'card') {
+          const dx = clamp(drag.x - drag.startX, -42, 42);
+          const dy = clamp(drag.y - drag.startY, -24, 24);
+          sim.mobileOffsetX += (dx * 0.45 - sim.mobileOffsetX) * 0.25;
+          sim.mobileOffsetY += (dy * 0.25 - sim.mobileOffsetY) * 0.25;
+          sim.mobileTiltY += (clamp(dx * 0.35, -14, 14) - sim.mobileTiltY) * 0.25;
+          sim.mobileTiltX += (clamp(-dy * 0.25, -10, 10) - sim.mobileTiltX) * 0.25;
+        } else {
+          const spring = 0.14;
+          sim.mobileOffsetX += -sim.mobileOffsetX * spring;
+          sim.mobileOffsetY += -sim.mobileOffsetY * spring;
+          sim.mobileTiltY += -sim.mobileTiltY * spring;
+          sim.mobileTiltX += -sim.mobileTiltX * spring;
+        }
         return;
       }
 
-      const current = getCardPoint(simulation.card, drag.target.u, drag.target.v);
-      const dx = (drag.x - current.x) * 0.35;
-      const dy = (drag.y - current.y) * 0.35;
-      const { u, v } = drag.target;
-      const weights = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];
-      simulation.card.forEach((corner, index) => {
-        const weightedX = dx * weights[index];
-        const weightedY = dy * weights[index];
-        corner.x += weightedX;
-        corner.y += weightedY;
-        corner.oldX += weightedX;
-        corner.oldY += weightedY;
-      });
-    };
+      const gravityDelta = GRAVITY * FIXED_STEP * FIXED_STEP;
 
-    const applyClickImpulse = (u: number): void => {
-      if (!simulation) return;
-      const direction = u < 0.5 ? -1 : 1;
-      const center = simulation.card.reduce(
-        (point, corner) => ({ x: point.x + corner.x / 4, y: point.y + corner.y / 4 }),
-        { x: 0, y: 0 },
-      );
-      const angularImpulse = 0.035 * direction;
-      simulation.card.forEach((corner) => {
-        const radiusX = corner.x - center.x;
-        const radiusY = corner.y - center.y;
-        const velocityX = -radiusY * angularImpulse;
-        const velocityY = radiusX * angularImpulse;
-        corner.oldX -= velocityX;
-        corner.oldY -= velocityY;
-      });
-    };
-
-    const solveTwist = (): void => {
-      if (!simulation) return;
-      const twist = simulation.twist;
-      for (let index = 1; index < twist.length; index += 1) {
-        const particle = twist[index];
-        const velocity = (particle.angle - particle.oldAngle) * 0.94;
-        particle.oldAngle = particle.angle;
-        particle.angle += velocity;
+      // 1. Integrate rope nodes with clean exponential damping
+      for (let i = 1; i < sim.rope.length; i += 1) {
+        const node = sim.rope[i];
+        node.prevX = node.x;
+        node.prevY = node.y;
+        const vx = (node.x - node.oldX) * ROPE_DAMPING;
+        const vy = (node.y - node.oldY) * ROPE_DAMPING;
+        node.oldX = node.x;
+        node.oldY = node.y;
+        node.x += vx;
+        node.y += vy + gravityDelta;
       }
 
-      const claspTwist = twist[twist.length - 1];
-      const targetTwist = (flippedRef.current ? Math.PI : 0) + cardAngle(simulation.card) * 0.45;
-      claspTwist.angle += angleDifference(claspTwist.angle, targetTwist) * 0.18;
+      // Card weight hanging on the clasp pulls the strap taut cleanly
+      const clasp = sim.rope[sim.rope.length - 1];
+      clasp.y += gravityDelta * 1.6;
 
-      for (let iteration = 0; iteration < 3; iteration += 1) {
-        for (let index = twist.length - 2; index > 0; index -= 1) {
-          const current = twist[index];
-          const next = twist[index + 1];
-          current.angle += angleDifference(current.angle, next.angle) * 0.09;
+      // 2. Apply direct, jitter-free pointer drag
+      sim.prevTheta = sim.theta;
+      let dragTorque = 0;
+
+      if (drag) {
+        if (drag.target.kind === 'rope') {
+          const node = sim.rope[drag.target.index];
+          const dx = (drag.x - node.x) * 0.48;
+          const dy = (drag.y - node.y) * 0.48;
+          node.x += dx;
+          node.y += dy;
+          node.oldX += dx * 0.85;
+          node.oldY += dy * 0.85;
+        } else {
+          const cos = Math.cos(sim.theta);
+          const sin = Math.sin(sim.theta);
+          const pivotX = clasp.x - sin * sim.hookOffset;
+          const pivotY = clasp.y + cos * sim.hookOffset;
+          const rx = drag.target.dxLocal * cos - drag.target.dyLocal * sin;
+          const ry = drag.target.dxLocal * sin + drag.target.dyLocal * cos;
+
+          const errX = drag.x - (pivotX + rx);
+          const errY = drag.y - (pivotY + ry);
+
+          const pullX = errX * 0.42;
+          const pullY = errY * 0.42;
+          clasp.x += pullX;
+          clasp.y += pullY;
+          clasp.oldX += pullX * 0.86;
+          clasp.oldY += pullY * 0.86;
+
+          const leverSq = Math.max(2500, rx * rx + ry * ry);
+          dragTorque = clamp(((rx * errY - ry * errX) / leverSq) * 28, -14, 14);
+          sim.omega *= 0.9;
         }
       }
-    };
 
-    const applyWalls = (): void => {
-      if (!simulation) return;
-      const particles = [...simulation.rope.slice(1), ...simulation.card];
-      for (const particle of particles) {
-        constrainAxis(particle, 'x', 0, simulation.width);
-        constrainAxis(particle, 'y', 0, simulation.worldHeight);
-      }
-    };
+      // 3. Solve inextensible strap distance constraints
+      for (let iter = 0; iter < SOLVER_ITERATIONS; iter += 1) {
+        for (let i = 0; i < sim.rope.length - 1; i += 1) {
+          const a = sim.rope[i];
+          const b = sim.rope[i + 1];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.0001) continue;
 
-    const step = (): void => {
-      if (!simulation) return;
-      const particles = [...simulation.rope.slice(1), ...simulation.card];
-      for (const particle of particles) {
-        const velocityX = (particle.x - particle.oldX) * DAMPING;
-        const velocityY = (particle.y - particle.oldY) * DAMPING;
-        particle.oldX = particle.x;
-        particle.oldY = particle.y;
-        particle.x += velocityX;
-        particle.y += velocityY + GRAVITY * FIXED_STEP * FIXED_STEP;
-      }
+          const diff = (dist - sim.restLength) / dist;
+          const corrX = dx * diff;
+          const corrY = dy * diff;
 
-      applyPointerDrag();
-      for (let iteration = 0; iteration < 16; iteration += 1) {
-        if (iteration < 12) {
-          for (const constraint of simulation.ropeConstraints) solveConstraint(constraint);
+          if (a.pinned) {
+            b.x -= corrX;
+            b.y -= corrY;
+          } else {
+            a.x += corrX * 0.5;
+            a.y += corrY * 0.5;
+            b.x -= corrX * 0.5;
+            b.y -= corrY * 0.5;
+          }
         }
-        for (const constraint of simulation.cardConstraints) solveConstraint(constraint);
-        for (const constraint of simulation.attachmentConstraints) solveConstraint(constraint);
       }
-      applyWalls();
-      solveTwist();
+
+      // Keep strap nodes within horizontal bounds
+      for (let i = 1; i < sim.rope.length; i += 1) {
+        const node = sim.rope[i];
+        const margin = sim.cardWidth * 0.45;
+        if (node.x < margin) {
+          node.x = margin;
+          node.oldX = margin;
+        } else if (node.x > sim.width - margin) {
+          node.x = sim.width - margin;
+          node.oldX = sim.width - margin;
+        }
+      }
+
+      // 4. Analytical rigid-body pendulum for the card angle
+      const nextClaspVx = (clasp.x - clasp.oldX) / FIXED_STEP;
+      const claspAx = clamp((nextClaspVx - sim.claspVx) / FIXED_STEP, -3500, 3500);
+      sim.claspVx = nextClaspVx;
+
+      const effectiveLength = sim.cardHeight * 0.52;
+      const gravityAlpha = -(GRAVITY * 1.15 / effectiveLength) * Math.sin(sim.theta);
+      const pivotAlpha = (claspAx / effectiveLength) * Math.cos(sim.theta) * 0.28;
+
+      sim.omega = (sim.omega + (gravityAlpha + pivotAlpha + dragTorque) * FIXED_STEP) * CARD_ANGULAR_DAMPING;
+      sim.theta += sim.omega * FIXED_STEP;
+
+      const maxAngle = 0.78;
+      if (sim.theta > maxAngle) {
+        sim.theta = maxAngle;
+        sim.omega *= -0.25;
+      } else if (sim.theta < -maxAngle) {
+        sim.theta = -maxAngle;
+        sim.omega *= -0.25;
+      }
+    };
+
+    const isSettled = (sim: Simulation): boolean => {
+      if (dragRef.current) return false;
+
+      if (sim.cardOnly) {
+        return (
+          Math.abs(sim.mobileOffsetX) < 0.05 &&
+          Math.abs(sim.mobileOffsetY) < 0.05 &&
+          Math.abs(sim.mobileTiltX) < 0.05 &&
+          Math.abs(sim.mobileTiltY) < 0.05
+        );
+      }
+
+      if (Math.abs(sim.theta) > 0.0008 || Math.abs(sim.omega) > 0.002) return false;
+
+      let ropeMotion = 0;
+      for (let i = 1; i < sim.rope.length; i += 1) {
+        const n = sim.rope[i];
+        const dx = n.x - n.oldX;
+        const dy = n.y - n.oldY;
+        ropeMotion += dx * dx + dy * dy;
+      }
+      return ropeMotion < 0.0015;
     };
 
     const stopLoop = (): void => {
@@ -582,7 +673,7 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
       accumulator = 0;
     };
 
-    const runFrame = (timestamp: number): void => {
+    function runFrame(timestamp: number): void {
       frameId = 0;
       if (!visible || reducedMotion || !simulation) return;
 
@@ -593,14 +684,33 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
 
       let steps = 0;
       while (accumulator >= FIXED_STEP && steps < MAX_STEPS_PER_FRAME) {
-        step();
+        step(simulation);
         accumulator -= FIXED_STEP;
         steps += 1;
       }
 
-      render();
+      const alpha = accumulator / FIXED_STEP;
+      render(alpha);
+
+      if (isSettled(simulation)) {
+        simulation.idleFrames += 1;
+        if (simulation.idleFrames > 24) {
+          simulation.theta = 0;
+          simulation.prevTheta = 0;
+          simulation.omega = 0;
+          simulation.mobileOffsetX = 0;
+          simulation.mobileOffsetY = 0;
+          simulation.mobileTiltX = 0;
+          simulation.mobileTiltY = 0;
+          render(1);
+          return;
+        }
+      } else {
+        simulation.idleFrames = 0;
+      }
+
       frameId = requestAnimationFrame(runFrame);
-    };
+    }
 
     const startLoop = (): void => {
       if (visible && !reducedMotion && simulation && frameId === 0) {
@@ -608,13 +718,22 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
       }
     };
 
-    const getLocalPointer = (event: PointerEvent): { x: number; y: number } => {
-      const bounds = stage.getBoundingClientRect();
-      return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const cachedStageOffset = { docLeft: 0, docTop: 0 };
+
+    const updateStageOffset = () => {
+      const rect = stage.getBoundingClientRect();
+      cachedStageOffset.docLeft = rect.left + window.scrollX;
+      cachedStageOffset.docTop = rect.top + window.scrollY;
     };
+
+    const getLocalPointer = (event: PointerEvent): Point2D => ({
+      x: event.pageX - cachedStageOffset.docLeft,
+      y: event.pageY - cachedStageOffset.docTop,
+    });
 
     const onPointerDown = (event: PointerEvent): void => {
       if (!simulation || dragRef.current || event.button !== 0) return;
+      updateStageOffset();
       const pointer = getLocalPointer(event);
       const target = event.target;
       const isCard = target instanceof Node && cardElement.contains(target);
@@ -623,87 +742,124 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
 
       if (isCard) {
         if (target instanceof Element && target.closest('a, button')) return;
-        const topLeft = simulation.card[0];
-        const angle = cardAngle(simulation.card);
-        const dx = pointer.x - topLeft.x;
-        const dy = pointer.y - topLeft.y;
-        const localX = dx * Math.cos(angle) + dy * Math.sin(angle);
-        const localY = -dx * Math.sin(angle) + dy * Math.cos(angle);
+        const clasp = simulation.rope[simulation.rope.length - 1];
+        const { pivotX, pivotY } = getCardPlacement(clasp.x, clasp.y, simulation.theta, simulation);
+        const dx = pointer.x - pivotX;
+        const dy = pointer.y - pivotY;
+        const cos = Math.cos(simulation.theta);
+        const sin = Math.sin(simulation.theta);
         dragTarget = {
           kind: 'card',
-          u: flippedRef.current
-            ? 1 - Math.max(0, Math.min(1, localX / simulation.cardWidth))
-            : Math.max(0, Math.min(1, localX / simulation.cardWidth)),
-          v: Math.max(0, Math.min(1, localY / simulation.cardHeight)),
+          dxLocal: clamp(dx * cos + dy * sin, -simulation.cardWidth * 0.5, simulation.cardWidth * 0.5),
+          dyLocal: clamp(-dx * sin + dy * cos, -simulation.slotY, simulation.cardHeight - simulation.slotY),
         };
         captureElement = cardElement;
-      } else {
+      } else if (!simulation.cardOnly) {
         let closestIndex = -1;
-          let closestDistance = 24;
-        simulation.rope.forEach((particle, index) => {
-          if (index === 0) return;
-          const particleDistance = Math.hypot(pointer.x - particle.x, pointer.y - particle.y);
-          if (particleDistance <= closestDistance) {
-            closestIndex = index;
-            closestDistance = particleDistance;
+        let closestDistance = 24;
+        for (let i = 1; i < simulation.rope.length; i += 1) {
+          const p = simulation.rope[i];
+          const d = Math.hypot(pointer.x - p.x, pointer.y - p.y);
+          if (d <= closestDistance) {
+            closestIndex = i;
+            closestDistance = d;
           }
-        });
+        }
         if (closestIndex >= 0) dragTarget = { kind: 'rope', index: closestIndex };
       }
 
       if (!dragTarget) return;
-      event.preventDefault();
+      if (!simulation.cardOnly) {
+        event.preventDefault();
+      }
       captureElement.setPointerCapture(event.pointerId);
+      const now = performance.now();
       dragRef.current = {
         pointerId: event.pointerId,
         startX: pointer.x,
         startY: pointer.y,
         x: pointer.x,
         y: pointer.y,
-        startedAt: performance.now(),
+        vx: 0,
+        vy: 0,
+        lastMoveAt: now,
+        startedAt: now,
         maxDistance: 0,
         target: dragTarget,
         captureElement,
       };
+      wakeLoop();
     };
 
     const onPointerMove = (event: PointerEvent): void => {
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
+
       const pointer = getLocalPointer(event);
+      const now = performance.now();
+      const dt = Math.max(0.004, (now - drag.lastMoveAt) / 1000);
+      const instVx = (pointer.x - drag.x) / dt;
+      const instVy = (pointer.y - drag.y) / dt;
+
+      drag.vx = drag.vx * 0.6 + instVx * 0.4;
+      drag.vy = drag.vy * 0.6 + instVy * 0.4;
+      drag.lastMoveAt = now;
       drag.x = pointer.x;
       drag.y = pointer.y;
       drag.maxDistance = Math.max(
         drag.maxDistance,
         Math.hypot(pointer.x - drag.startX, pointer.y - drag.startY),
       );
+      wakeLoop();
     };
 
     const finishPointer = (event: PointerEvent, allowFlip: boolean): void => {
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
+
       const pointer = getLocalPointer(event);
       drag.maxDistance = Math.max(
         drag.maxDistance,
         Math.hypot(pointer.x - drag.startX, pointer.y - drag.startY),
       );
-      dragRef.current = null;
+
       if (drag.captureElement.hasPointerCapture(event.pointerId)) {
         drag.captureElement.releasePointerCapture(event.pointerId);
       }
-      if (
+
+      const sim = simulation;
+      const isClick =
         allowFlip &&
         drag.target.kind === 'card' &&
-        drag.maxDistance < 6 &&
-        performance.now() - drag.startedAt < 250
-      ) {
-        applyClickImpulse(drag.target.u);
+        drag.maxDistance < 8 &&
+        performance.now() - drag.startedAt < 280;
+
+      if (isClick) {
+        dragRef.current = null;
         flipCard();
+        return;
       }
+
+      // Smooth controlled throw momentum on release (desktop/tablet lanyard mode)
+      if (sim && !sim.cardOnly && performance.now() - drag.lastMoveAt < 70) {
+        const clasp = sim.rope[sim.rope.length - 1];
+        const throwVx = clamp(drag.vx * 0.25, -750, 750) * FIXED_STEP;
+        const throwVy = clamp(drag.vy * 0.2, -550, 550) * FIXED_STEP;
+        clasp.oldX = clasp.x - throwVx;
+        clasp.oldY = clasp.y - throwVy;
+
+        if (drag.target.kind === 'card') {
+          sim.omega = clamp(sim.omega - drag.vx * 0.0014, -3.5, 3.5);
+        }
+      }
+
+      dragRef.current = null;
+      wakeLoop();
     };
 
     const onPointerUp = (event: PointerEvent): void => finishPointer(event, true);
     const onPointerCancel = (event: PointerEvent): void => finishPointer(event, false);
+
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
@@ -731,12 +887,10 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
     if (hero && 'IntersectionObserver' in window) {
       intersectionObserver = new IntersectionObserver(([entry]) => {
         visible = Boolean(entry?.isIntersecting);
-        if (visible) startLoop();
+        if (visible) wakeLoop();
         else stopLoop();
       });
       intersectionObserver.observe(hero);
-    } else {
-      visible = true;
     }
 
     eventRoot.addEventListener('pointerdown', onPointerDown);
@@ -745,7 +899,7 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
     eventRoot.addEventListener('pointercancel', onPointerCancel);
     cardElement.addEventListener('keydown', onKeyDown);
 
-    if (simulation) render();
+    if (simulation) render(1);
     startLoop();
 
     return () => {
@@ -766,6 +920,8 @@ export default function useLanyardPhysics({ heroRef }: LanyardRefs) {
     stageRef,
     canvasRef,
     cardRef,
+    tiltRef,
+    glareRef,
     flipped,
   };
 }

@@ -11,7 +11,7 @@ export default function IntroSection({ person, skills, onOpenAbout }: IntroSecti
   return (
     <section id="intro" className="intro-section-light" style={{ position: 'relative', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.85 }}>
-        <DotField dotRadius={2.2} dotSpacing={14} bulgeStrength={60} glowRadius={180} sparkle={false} waveAmplitude={0.4} gradientFrom="rgba(11, 11, 12, 0.35)" gradientTo="rgba(11, 11, 12, 0.20)" glowColor="rgba(0, 0, 0, 0.04)" />
+        <DotField dotRadius={2.2} dotSpacing={15} cursorRadius={240} bulgeStrength={45} glowRadius={160} sparkle={false} waveAmplitude={0} gradientFrom="rgba(11, 11, 12, 0.35)" gradientTo="rgba(11, 11, 12, 0.20)" glowColor="rgba(0, 0, 0, 0.04)" />
       </div>
       <div className="container intro-container-light" style={{ position: 'relative', zIndex: 1 }}>
         <div className="intro-content-wrapper">

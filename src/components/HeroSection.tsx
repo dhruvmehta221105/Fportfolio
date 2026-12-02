@@ -2,7 +2,16 @@ import { useRef } from 'react';
 import type { portfolioData } from '../portfolioData';
 import DotField from './DotField';
 import Lanyard from './hero/Lanyard';
+import RotatingText from './hero/RotatingText';
 import './hero/hero.css';
+
+const HERO_ROTATING_WORDS = [
+  'backends',
+  'AI gateways',
+  'guardrails',
+  'pipelines',
+  'LLM systems',
+];
 
 type HeroSectionProps = {
   person: typeof portfolioData.person;
@@ -17,7 +26,7 @@ export default function HeroSection({ person }: HeroSectionProps) {
       ref={heroRef}
       id="home"
       className="hero-section hero-rebuilt"
-      style={{ position: 'relative', overflow: 'hidden' }}
+      style={{ position: 'relative', overflow: 'hidden', contain: 'layout style paint' }}
     >
       <div
         style={{
@@ -30,11 +39,12 @@ export default function HeroSection({ person }: HeroSectionProps) {
       >
         <DotField
           dotRadius={2.2}
-          dotSpacing={14}
-          bulgeStrength={60}
-          glowRadius={180}
+          dotSpacing={15}
+          cursorRadius={240}
+          bulgeStrength={45}
+          glowRadius={160}
           sparkle={false}
-          waveAmplitude={0.4}
+          waveAmplitude={0}
           gradientFrom="rgba(11, 11, 12, 0.35)"
           gradientTo="rgba(11, 11, 12, 0.20)"
           glowColor="rgba(0, 0, 0, 0.04)"
@@ -46,8 +56,11 @@ export default function HeroSection({ person }: HeroSectionProps) {
           <div className="hero-copy">
             <h1 className="hero-copy-heading">
               <span>Hi, I&apos;m Dhruv.</span>
-              <span>I build the backends</span>
-              <span className="hero-copy-muted">AI runs on.</span>
+              <span className="hero-copy-line-nowrap whitespace-nowrap">
+                I build{' '}
+                <RotatingText words={HERO_ROTATING_WORDS} interval={2500} />
+              </span>
+              <span className="hero-copy-muted text-zinc-400">for AI in production.</span>
             </h1>
             <p className="hero-copy-subline">
               Backend architect and forward deployed engineer, based in Delhi NCR.

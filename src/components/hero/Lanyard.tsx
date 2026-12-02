@@ -9,7 +9,7 @@ type LanyardProps = {
 };
 
 export default function Lanyard({ heroRef, name, photo, fallbackPhoto }: LanyardProps) {
-  const { columnRef, stageRef, canvasRef, cardRef, flipped } = useLanyardPhysics({ heroRef });
+  const { columnRef, stageRef, canvasRef, cardRef, tiltRef, glareRef, flipped } = useLanyardPhysics({ heroRef });
 
   return (
     <div ref={columnRef} className="hero-lanyard-column">
@@ -24,37 +24,42 @@ export default function Lanyard({ heroRef, name, photo, fallbackPhoto }: Lanyard
           aria-label={`Flip ${name}'s ID card`}
         >
           <div className="lanyard-card-scale">
-            <div className="lanyard-card-rotor" data-flipped={flipped}>
-              <article className="lanyard-card-face lanyard-card-front">
-                <div className="lanyard-card-slot" aria-hidden="true" />
-                <div className="lanyard-card-topline">
-                  <strong>{name}</strong>
-                  <span>dhruvmehta.vercel.app</span>
-                </div>
-                <div className="lanyard-card-photo">
-                  <img
-                    src={photo}
-                    alt={name}
-                    draggable={false}
-                    onError={(event) => {
-                      event.currentTarget.src = fallbackPhoto;
-                    }}
-                  />
-                </div>
-                <div className="lanyard-card-bottom">
+            <div ref={tiltRef} className="lanyard-card-tilt">
+              <div className="lanyard-card-rotor" data-flipped={flipped}>
+                <article className="lanyard-card-face lanyard-card-front">
+                  <div className="lanyard-card-slot" aria-hidden="true" />
+                  <div className="lanyard-card-glare-clip" aria-hidden="true">
+                    <div ref={glareRef} className="lanyard-card-glare" />
+                  </div>
+                  <div className="lanyard-card-topline">
+                    <strong>{name}</strong>
+                    <span>dhruvmehta.vercel.app</span>
+                  </div>
+                  <div className="lanyard-card-photo">
+                    <img
+                      src={photo}
+                      alt={name}
+                      draggable={false}
+                      onError={(event) => {
+                        event.currentTarget.src = fallbackPhoto;
+                      }}
+                    />
+                  </div>
+                  <div className="lanyard-card-bottom">
+                    <strong>{name}</strong>
+                    <span>Backend Architect / AI Integration</span>
+                  </div>
+                </article>
+
+                <article className="lanyard-card-face lanyard-card-back">
+                  <div className="lanyard-card-slot" aria-hidden="true" />
                   <strong>{name}</strong>
                   <span>Backend Architect / AI Integration</span>
-                </div>
-              </article>
-
-              <article className="lanyard-card-face lanyard-card-back">
-                <div className="lanyard-card-slot" aria-hidden="true" />
-                <strong>{name}</strong>
-                <span>Backend Architect / AI Integration</span>
-                <span className="lanyard-card-contact">dhruv.mehta3141@gmail.com</span>
-                <span className="lanyard-card-contact">github.com/dhruvmehta221105</span>
-                <span className="lanyard-card-status">Open to internships</span>
-              </article>
+                  <span className="lanyard-card-contact">dhruv.mehta3141@gmail.com</span>
+                  <span className="lanyard-card-contact">github.com/dhruvmehta221105</span>
+                  <span className="lanyard-card-status">Open to internships</span>
+                </article>
+              </div>
             </div>
           </div>
         </div>

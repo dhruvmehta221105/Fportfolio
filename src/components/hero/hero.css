@@ -410,14 +410,22 @@
 
   .hero-copy {
     gap: 20px;
+    align-items: center;
   }
 
   .hero-copy-heading {
+    width: 100%;
     font-size: clamp(1.55rem, 6.9vw, 2.5rem);
+    text-align: center;
+  }
+
+  .hero-copy-heading > .hero-copy-line-nowrap {
+    justify-content: center;
   }
 
   .hero-copy-subline {
     font-size: 12px;
+    text-align: center;
   }
 
   .hero-lanyard-column {

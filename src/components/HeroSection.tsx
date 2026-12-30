@@ -1,8 +1,7 @@
-import { useRef } from 'react';
 import type { portfolioData } from '../portfolioData';
 import DotField from './DotField';
-import Lanyard from './hero/Lanyard';
 import RotatingText from './hero/RotatingText';
+import Lanyard from './hero/Lanyard';
 import './hero/hero.css';
 
 const HERO_ROTATING_WORDS = [
@@ -15,15 +14,12 @@ const HERO_ROTATING_WORDS = [
 
 type HeroSectionProps = {
   person: typeof portfolioData.person;
-  onScrollTo: (id: string) => void;
+  contact: typeof portfolioData.contact;
 };
 
-export default function HeroSection({ person }: HeroSectionProps) {
-  const heroRef = useRef<HTMLElement>(null);
-
+export default function HeroSection({ person, contact }: HeroSectionProps) {
   return (
     <section
-      ref={heroRef}
       id="home"
       className="hero-section hero-rebuilt"
       style={{ position: 'relative', overflow: 'hidden', contain: 'layout style paint' }}
@@ -74,12 +70,7 @@ export default function HeroSection({ person }: HeroSectionProps) {
             </a>
           </div>
 
-          <Lanyard
-            heroRef={heroRef}
-            name={person.name}
-            photo={person.avatar}
-            fallbackPhoto={person.fallbackAvatar}
-          />
+          <Lanyard person={person} contact={contact} />
         </div>
       </div>
     </section>

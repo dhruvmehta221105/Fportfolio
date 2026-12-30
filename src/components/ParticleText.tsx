@@ -105,16 +105,18 @@ const ParticleText = ({
 
       layerContext.font = getFont(resolvedSize);
       const metrics = layerContext.measureText(text);
+      if (width < 2 || height < 2) return;
+
       const maxWidth = width * 0.92;
-      const scale = metrics.width > maxWidth ? maxWidth / metrics.width : 1;
-      const actualSize = resolvedSize * scale;
+      const scale = metrics.width > 0 && maxWidth > 0 ? Math.min(1, maxWidth / metrics.width) : 1;
+      const actualSize = Math.max(8, resolvedSize * scale);
       layerContext.font = getFont(actualSize);
       const textWidth = Math.max(1, layerContext.measureText(text).width);
       const textHeight = actualSize * 1.15;
-      layer.width = Math.ceil(textWidth + actualSize * 0.2);
-      layer.height = Math.ceil(textHeight + actualSize * 0.2);
-      layerContext.clearRect(0, 0, layer.width, layer.height);
+      layer.width = Math.max(2, Math.ceil(textWidth + actualSize * 0.2));
+      layer.height = Math.max(2, Math.ceil(textHeight + actualSize * 0.2));
       layerContext.font = getFont(actualSize);
+      layerContext.clearRect(0, 0, layer.width, layer.height);
       layerContext.textBaseline = 'middle';
       layerContext.fillStyle = '#fff';
       layerContext.fillText(text, actualSize * 0.1, layer.height / 2);

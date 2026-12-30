@@ -56,7 +56,6 @@ const DRAG_C = 20;
 const FIXED_STEP = 1 / 120;
 const HOOK_GAP = 6;
 const CARD_RATIO = 773 / 512;
-const SITE_HOST = '';
 
 export default function Lanyard({ person, contact }: LanyardProps) {
   const [flipped, setFlipped] = useState(false);
@@ -112,9 +111,13 @@ export default function Lanyard({ person, contact }: LanyardProps) {
       if (w < 10 || h < 10) return;
 
       const prev = layoutRef.current;
-      const cardW = Math.round(Math.min(w * 0.7, h * 0.38, 268));
+      const isNarrow = w < 520;
+      const cardW = isNarrow
+        ? Math.round(Math.min(w * 0.72, 252))
+        : Math.round(Math.min(w * 0.7, h * 0.38, 268));
       const cardH = cardW * CARD_RATIO;
-      const restY = h * 0.585;
+      const cardTopOffset = Math.max(144, Math.min(158, h - cardH - 38));
+      const restY = isNarrow ? cardTopOffset + cardH / 2 : h * 0.585;
       const anchorEndY = 0;
       const eqHookDist = restY - (cardH / 2 + HOOK_GAP) - anchorEndY;
       const lNat = eqHookDist - GRAVITY / SPRING_K;
@@ -458,7 +461,6 @@ export default function Lanyard({ person, contact }: LanyardProps) {
               <span className="id-card-slot" aria-hidden="true" />
               <div className="id-card-top">
                 <span className="id-card-brand">{person.firstName}</span>
-                <span className="id-card-domain">{SITE_HOST}</span>
               </div>
               <div className="id-card-portrait-glow" aria-hidden="true" />
               <img

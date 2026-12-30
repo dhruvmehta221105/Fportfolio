@@ -126,7 +126,7 @@ export default function App() {
         onScrollTo={scrollTo}
         onToggleMobileMenu={() => setMobileMenuOpen((open) => !open)}
       />
-      <HeroSection person={person} onScrollTo={scrollTo} />
+      <HeroSection person={person} contact={contact} />
       <Ticker person={person} />
       <IntroSection person={person} skills={skills} onOpenAbout={() => setShowAboutModal(true)} />
       <ProjectsSection

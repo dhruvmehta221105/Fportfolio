@@ -126,8 +126,12 @@
   .gallery-header-side {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     margin-top: 14px;
+  }
+
+  .gallery-hint {
+    display: none;
   }
 
   .gallery-stage {

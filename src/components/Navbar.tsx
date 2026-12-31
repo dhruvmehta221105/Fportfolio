@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import type { portfolioData } from '../portfolioData';
 
@@ -14,10 +15,41 @@ type NavbarProps = {
 
 export default function Navbar({ person, navigation, activeSection, mobileMenuOpen, onScrollTo, onToggleMobileMenu }: NavbarProps) {
   const links = navigation.items.map((item) => ({ item, label: item === 'about' ? navigation.aboutLabel : item }));
+  const [hidden, setHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
+  const tickingRef = useRef(false);
+
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+
+    const handleScroll = () => {
+      if (tickingRef.current) return;
+      tickingRef.current = true;
+
+      requestAnimationFrame(() => {
+        const currentY = window.scrollY;
+        const delta = currentY - lastScrollYRef.current;
+
+        if (mobileMenuOpen || currentY < 80) {
+          setHidden(false);
+        } else if (delta > 5) {
+          setHidden(true);
+        } else if (delta < -4) {
+          setHidden(false);
+        }
+
+        lastScrollYRef.current = currentY;
+        tickingRef.current = false;
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [mobileMenuOpen]);
 
   return (
     <>
-      <header className="header">
+      <header className={`header ${hidden && !mobileMenuOpen ? 'header--hidden' : ''}`}>
         <div className="container header-container">
           <a
             href="#home"

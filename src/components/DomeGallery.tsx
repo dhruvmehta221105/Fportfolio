@@ -147,6 +147,7 @@ export default function DomeGallery({
   const movedRef = useRef(false);
   const inertiaRAF = useRef<number | null>(null);
   const inViewRef = useRef(true);
+  const touchDragDisabledRef = useRef(false);
 
   const openingRef = useRef(false);
   const openStartedAtRef = useRef(0);
@@ -172,6 +173,16 @@ export default function DomeGallery({
     if (el) {
       el.style.transform = `translateZ(calc(var(--radius) * -1)) rotateX(${xDeg}deg) rotateY(${yDeg}deg)`;
     }
+  }, []);
+
+  useEffect(() => {
+    const mql = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    const update = () => {
+      touchDragDisabledRef.current = mql.matches;
+    };
+    update();
+    mql.addEventListener('change', update);
+    return () => mql.removeEventListener('change', update);
   }, []);
 
   useEffect(() => {
@@ -337,7 +348,7 @@ export default function DomeGallery({
   useGesture(
     {
       onDragStart: ({ event }) => {
-        if (focusedElRef.current) return;
+        if (touchDragDisabledRef.current || focusedElRef.current) return;
         stopInertia();
         const evt = event as PointerEvent;
         draggingRef.current = true;
@@ -346,7 +357,7 @@ export default function DomeGallery({
         startPosRef.current = { x: evt.clientX, y: evt.clientY };
       },
       onDrag: ({ event, last, velocity = [0, 0], direction = [0, 0], movement }) => {
-        if (focusedElRef.current || !draggingRef.current || !startPosRef.current) return;
+        if (touchDragDisabledRef.current || focusedElRef.current || !draggingRef.current || !startPosRef.current) return;
 
         const evt = event as PointerEvent;
         const dxTotal = evt.clientX - startPosRef.current.x;

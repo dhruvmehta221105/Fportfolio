@@ -119,6 +119,11 @@ a {
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   background-color: rgba(252, 252, 252, 0.85);
+  transition: transform 300ms var(--ease-standard);
+}
+
+.header.header--hidden {
+  transform: translate3d(0, -105%, 0);
 }
 
 .header-container {

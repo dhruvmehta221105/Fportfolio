@@ -55,7 +55,7 @@ export const portfolioData = {
     }
   },
   navigation: {
-    items: ['projects', 'skills', 'about', 'contact'],
+    items: ['projects', 'skills', 'unscripted', 'about', 'contact'],
     aboutLabel: 'education & experience'
   },
   skills: [

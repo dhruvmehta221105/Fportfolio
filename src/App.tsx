@@ -3,6 +3,7 @@ import Lenis from 'lenis';
 import AboutModal from './components/AboutModal';
 import AboutSection from './components/AboutSection';
 import ContactSection from './components/ContactSection';
+import GallerySection from './components/GallerySection';
 import HeroSection from './components/HeroSection';
 import IntroSection from './components/IntroSection';
 import Navbar from './components/Navbar';
@@ -136,6 +137,7 @@ export default function App() {
         onMouseMove={handleMouseMove}
       />
       <SkillsSection />
+      <GallerySection />
       <AboutSection
         education={education}
         research={research}

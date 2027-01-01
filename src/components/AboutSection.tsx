@@ -15,9 +15,9 @@ type AboutSectionProps = {
 };
 
 const chapters = [
-  { id: 'education', label: 'Education', time: 2.2, mobileTime: 2.0 },
-  { id: 'experience', label: 'Experience', time: 7.0, mobileTime: 6.8 },
-  { id: 'research', label: 'Research & Honors', time: 11.6, mobileTime: 11.6 }
+  { id: 'education', label: 'Education', time: 2.2, mobileTime: 2.5 },
+  { id: 'experience', label: 'Experience', time: 7.0, mobileTime: 7.2 },
+  { id: 'research', label: 'Research & Honors', time: 11.6, mobileTime: 11.8 }
 ];
 
 const roleCardThemes = [
@@ -257,7 +257,7 @@ export default function AboutSection({
         const linesOf = (el: HTMLElement) => el.querySelectorAll('[data-line]');
         const mobileAngles = [-2, 1.5, -1];
 
-        gsap.set(worlds, { transformPerspective: 1100, transformOrigin: '50% 50%' });
+        gsap.set(worlds, { transformStyle: 'flat', transformOrigin: '50% 50%' });
         gsap.set(worlds, { autoAlpha: 0 });
         gsap.set(worldOne, { autoAlpha: 1 });
         gsap.set(stage, { backgroundColor: '#f2c230' });
@@ -277,8 +277,8 @@ export default function AboutSection({
           .fromTo(linesOf(worldOne), { yPercent: 120 }, { yPercent: 0, duration: 0.8, stagger: 0.1, ease: 'power3.out' }, 0)
           .fromTo(
             '.edu-id-card-wrap',
-            { y: 70, rotationY: -20, autoAlpha: 0 },
-            { y: 0, rotationY: 0, autoAlpha: 1, duration: 1.0, ease: 'power3.out' },
+            { y: 60, rotation: -5, autoAlpha: 0 },
+            { y: 0, rotation: 0, autoAlpha: 1, duration: 1.0, ease: 'power3.out' },
             0.1
           )
           .fromTo(
@@ -294,13 +294,13 @@ export default function AboutSection({
             trigger: section,
             start: 'top top',
             end: 'bottom bottom',
-            scrub: 0.5,
+            scrub: 1.1,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
               if (progressRef.current) {
                 progressRef.current.style.transform = `scaleX(${self.progress})`;
               }
-              const next = self.progress < 0.29 ? 0 : self.progress < 0.68 ? 1 : 2;
+              const next = self.progress < 0.28 ? 0 : self.progress < 0.65 ? 1 : 2;
               setActiveChapter((prev) => (prev === next ? prev : next));
             }
           }
@@ -308,41 +308,46 @@ export default function AboutSection({
 
         timelineRef.current = tl;
 
-        tl.to('.edu-prelude', { yPercent: -100, duration: 1.0, ease: 'power2.inOut' }, 0.3)
-          .to('.edu-prelude-inner', { yPercent: -25, duration: 1.0, ease: 'power1.inOut' }, 0.3)
+        tl.to('.edu-prelude', { yPercent: -100, duration: 1.2, ease: 'sine.inOut' }, 0.35)
+          .to('.edu-prelude-inner', { yPercent: -22, duration: 1.2, ease: 'sine.out' }, 0.35)
           .fromTo(
             '.edu-id-card',
-            { rotationY: -8, rotationX: 4 },
-            { rotationY: 8, rotationX: -3, duration: 3.2, ease: 'sine.inOut' },
+            { rotation: -2 },
+            { rotation: 2, duration: 3.4, ease: 'sine.inOut' },
             0
           )
 
-          .to(worldOne, { rotationY: -74, xPercent: -42, scale: 0.94, duration: 1.0, ease: 'power2.in' }, 3.2)
-          .to(worldOne, { autoAlpha: 0, duration: 0.25 }, 4.0)
-          .to(stage, { backgroundColor: '#545388', duration: 1.1, ease: 'power1.inOut' }, 3.2)
-          .to('.edu-exp-topbar, .edu-exp-nav-btn', { color: '#fbf7ee', duration: 0.8 }, 3.3)
+          .to(worldOne, { xPercent: -30, yPercent: -4, scale: 0.93, duration: 1.25, ease: 'sine.inOut' }, 3.4)
+          .to(worldOne, { autoAlpha: 0, duration: 0.8, ease: 'sine.inOut' }, 3.75)
+          .to(stage, { backgroundColor: '#545388', duration: 1.6, ease: 'sine.inOut' }, 3.35)
+          .to('.edu-exp-topbar, .edu-exp-nav-btn', { color: '#fbf7ee', duration: 1.2, ease: 'sine.inOut' }, 3.6)
 
-          .set(worldTwo, { autoAlpha: 1 }, 3.65)
           .fromTo(
             worldTwo,
-            { rotationY: 74, xPercent: 42, scale: 0.95 },
-            { rotationY: 0, xPercent: 0, scale: 1, duration: 1.05, ease: 'power2.out', immediateRender: false },
-            3.65
+            { xPercent: 30, yPercent: 4, scale: 1.05 },
+            { xPercent: 0, yPercent: 0, scale: 1, duration: 1.5, ease: 'power2.out', immediateRender: false },
+            3.6
+          )
+          .fromTo(
+            worldTwo,
+            { autoAlpha: 0 },
+            { autoAlpha: 1, duration: 0.85, ease: 'sine.out', immediateRender: false },
+            3.85
           )
           .fromTo(
             linesOf(worldTwo),
-            { yPercent: 120 },
-            { yPercent: 0, duration: 0.7, stagger: 0.1, ease: 'power3.out', immediateRender: false },
-            4.05
+            { yPercent: 100 },
+            { yPercent: 0, duration: 0.95, stagger: 0.12, ease: 'power2.out', immediateRender: false },
+            4.3
           )
           .fromTo(
             '.edu-role-card-outer',
             {
               y: (index: number, target: HTMLElement) => {
-                const gap = parseFloat(getComputedStyle(target.parentElement || target).rowGap) || 12;
-                return -(index - 1) * (target.offsetHeight + gap);
+                const gap = parseFloat(getComputedStyle(target.parentElement || target).rowGap) || 10;
+                return -(index - 1) * (target.offsetHeight + gap) * 0.75;
               },
-              scale: 0.94,
+              scale: 0.96,
               rotation: 0,
               autoAlpha: 0
             },
@@ -351,51 +356,56 @@ export default function AboutSection({
               scale: 1,
               rotation: (index: number) => mobileAngles[index] ?? 0,
               autoAlpha: 1,
-              duration: 1.15,
-              stagger: 0.2,
-              ease: 'back.out(1.15)',
+              duration: 1.35,
+              stagger: 0.22,
+              ease: 'power3.out',
               immediateRender: false
             },
-            4.35
+            4.65
           )
 
-          .to(worldTwo, { rotationX: -74, yPercent: -42, scale: 0.95, duration: 1.0, ease: 'power2.in' }, 8.2)
-          .to(worldTwo, { autoAlpha: 0, duration: 0.25 }, 8.95)
-          .to(stage, { backgroundColor: '#8a3d4e', duration: 1.1, ease: 'power1.inOut' }, 8.2)
+          .to(worldTwo, { yPercent: -28, xPercent: 4, scale: 0.94, duration: 1.25, ease: 'sine.inOut' }, 8.4)
+          .to(worldTwo, { autoAlpha: 0, duration: 0.8, ease: 'sine.inOut' }, 8.75)
+          .to(stage, { backgroundColor: '#8a3d4e', duration: 1.6, ease: 'sine.inOut' }, 8.35)
 
-          .set(worldThree, { autoAlpha: 1 }, 8.75)
           .fromTo(
             worldThree,
-            { rotationX: 74, yPercent: 42, scale: 0.95 },
-            { rotationX: 0, yPercent: 0, scale: 1, duration: 1.05, ease: 'power2.out', immediateRender: false },
-            8.75
+            { yPercent: 28, xPercent: -4, scale: 1.05 },
+            { yPercent: 0, xPercent: 0, scale: 1, duration: 1.5, ease: 'power2.out', immediateRender: false },
+            8.65
+          )
+          .fromTo(
+            worldThree,
+            { autoAlpha: 0 },
+            { autoAlpha: 1, duration: 0.85, ease: 'sine.out', immediateRender: false },
+            8.9
           )
           .fromTo(
             linesOf(worldThree),
-            { yPercent: 120 },
-            { yPercent: 0, duration: 0.75, stagger: 0.1, ease: 'power3.out', immediateRender: false },
-            9.15
+            { yPercent: 100 },
+            { yPercent: 0, duration: 1.0, stagger: 0.14, ease: 'power2.out', immediateRender: false },
+            9.1
           )
           .fromTo(
             '.edu-paper-artifact',
-            { y: 90, rotation: 14, autoAlpha: 0 },
-            { y: 0, rotation: 3, autoAlpha: 1, duration: 0.95, ease: 'power3.out', immediateRender: false },
+            { y: 60, rotation: 6, autoAlpha: 0 },
+            { y: 0, rotation: 3, autoAlpha: 1, duration: 1.2, ease: 'power2.out', immediateRender: false },
             9.3
           )
           .fromTo(
             '.edu-research-fade',
             { y: 20, autoAlpha: 0 },
-            { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.08, ease: 'power2.out', immediateRender: false },
-            9.45
+            { y: 0, autoAlpha: 1, duration: 0.85, stagger: 0.12, ease: 'power2.out', immediateRender: false },
+            9.5
           )
           .fromTo(
             '.edu-seal-stamp',
-            { scale: 2.4, rotation: 30, autoAlpha: 0 },
-            { scale: 1, rotation: -14, autoAlpha: 1, duration: 0.5, ease: 'power4.in', immediateRender: false },
+            { scale: 2.1, rotation: 24, autoAlpha: 0 },
+            { scale: 1, rotation: -14, autoAlpha: 1, duration: 0.65, ease: 'power3.in', immediateRender: false },
             10.4
           )
-          .to('.edu-paper-artifact', { keyframes: [{ x: -5, duration: 0.07 }, { x: 5, duration: 0.07 }, { x: -2, duration: 0.07 }, { x: 0, duration: 0.07 }], immediateRender: false }, 10.9)
-          .to({}, { duration: 0.1 }, 12.4);
+          .to('.edu-paper-artifact', { keyframes: [{ x: -3, duration: 0.08 }, { x: 3, duration: 0.08 }, { x: -1, duration: 0.08 }, { x: 0, duration: 0.08 }], immediateRender: false }, 11.05)
+          .to({}, { duration: 0.1 }, 13.2);
       }, stage);
 
       return () => {

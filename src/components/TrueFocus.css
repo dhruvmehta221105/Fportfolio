@@ -1,0 +1,111 @@
+.focus-container {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.24em;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  color: #0b0b0c;
+  font-family: var(--font-heading);
+  font-size: clamp(2.75rem, 8vw, 7.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+
+.focus-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
+}
+
+.focus-connector {
+  display: inline-block;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 1.06em;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1;
+  color: #12452f;
+  opacity: 0.72;
+  transform: translateY(-0.03em);
+}
+
+.focus-word {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  padding: 0.08em 0.04em;
+  white-space: nowrap;
+  will-change: filter, opacity, transform;
+}
+
+.focus-word.manual {
+  cursor: pointer;
+}
+
+.focus-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.corner,
+.focus-box,
+.focus-underline,
+.focus-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.corner {
+  width: var(--corner-size);
+  height: var(--corner-size);
+  filter: drop-shadow(0 0 8px var(--glow-color));
+}
+
+.corner.top-left {
+  border-top: var(--border-width) solid var(--border-color);
+  border-left: var(--border-width) solid var(--border-color);
+  border-top-left-radius: 5px;
+}
+
+.corner.top-right {
+  border-top: var(--border-width) solid var(--border-color);
+  border-right: var(--border-width) solid var(--border-color);
+  border-top-right-radius: 5px;
+}
+
+.corner.bottom-left {
+  border-bottom: var(--border-width) solid var(--border-color);
+  border-left: var(--border-width) solid var(--border-color);
+  border-bottom-left-radius: 5px;
+}
+
+.corner.bottom-right {
+  border-bottom: var(--border-width) solid var(--border-color);
+  border-right: var(--border-width) solid var(--border-color);
+  border-bottom-right-radius: 5px;
+}
+
+.focus-box {
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 12px;
+}
+
+.focus-underline {
+  border-radius: 999px;
+  background: var(--border-color);
+}
+
+.focus-highlight {
+  border-radius: 10px;
+  background: var(--highlight-color);
+}

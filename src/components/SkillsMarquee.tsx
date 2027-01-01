@@ -12,21 +12,18 @@ const SKILL_ROWS: SkillRow[] = [
   {
     id: 'row-1',
     direction: 'left',
-    speed: 38,
+    speed: 40,
     items: [
-      'JavaScript',
+      'Python',
       'TypeScript',
-      'React',
-      'React Native',
-      'Next.js',
-      'TailwindCSS',
-      'HTML5',
-      'CSS3',
-      'Redux Toolkit',
-      'Framer Motion',
-      'Vite',
-      'Figma',
-      'UI/UX Design',
+      'Node.js',
+      'Express.js',
+      'FastAPI',
+      'PostgreSQL',
+      'MongoDB',
+      'SQL',
+      'REST APIs',
+      'JavaScript',
     ],
   },
   {
@@ -34,42 +31,29 @@ const SKILL_ROWS: SkillRow[] = [
     direction: 'right',
     speed: 42,
     items: [
-      'PyTorch',
-      'TensorFlow',
-      'scikit-learn',
-      'NumPy',
-      'Pandas',
-      'SciPy',
-      'Matplotlib',
       'OpenAI API',
       'Groq',
-      'LangChain',
-      'Whisper',
+      'Whisper STT',
       'LLM Integration',
+      'LLM Security',
       'Prompt Engineering',
+      'Evaluation Pipelines',
+      'LangChain',
     ],
   },
   {
     id: 'row-3',
     direction: 'left',
-    speed: 36,
+    speed: 38,
     items: [
-      'Node.js',
-      'Express.js',
-      'Python',
-      'FastAPI',
-      'PostgreSQL',
-      'MongoDB',
-      'SQL',
-      'REST APIs',
-      'Firebase',
+      'React',
+      'Next.js',
+      'TailwindCSS',
       'Docker',
       'Git',
-      'GitHub',
-      'Gunicorn',
-      'Postman',
-      'Render',
+      'GitHub Actions',
       'Vercel',
+      'Redis',
     ],
   },
 ];
@@ -78,7 +62,7 @@ export default function SkillsMarquee() {
   return (
     <div className="skills-index-wrapper">
       <p className="skills-index-caption">
-        The tools I use to build, test, and ship backend systems. Hover to pause.
+        The tools I use to design backends, integrate AI, and ship full-stack systems. Hover to pause.
       </p>
 
       <div className="skills-marquee-board" aria-label="Technical skills interactive index">

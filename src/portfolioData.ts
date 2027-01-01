@@ -110,6 +110,7 @@ export const portfolioData = {
   ] satisfies Project[],
   education: {
     degree: 'B.Tech in Computer Science and Engineering',
+    university: 'Bennett University',
     status: 'Currently: 3rd Year',
     graduation: 'Class of 2028'
   },

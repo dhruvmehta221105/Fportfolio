@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Lenis from 'lenis';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import AboutModal from './components/AboutModal';
 import AboutSection from './components/AboutSection';
 import ContactSection from './components/ContactSection';
@@ -13,6 +15,9 @@ import SiteFooter from './components/SiteFooter';
 import Ticker from './components/Ticker';
 import { portfolioData } from './portfolioData';
 
+gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
+
 const { person, navigation, skills, projects, education, research, certifications, experience, contact } = portfolioData;
 
 export default function App() {
@@ -20,6 +25,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
+  const lenisRef = useRef<Lenis | null>(null);
   const scrollRafRef = useRef<number | null>(null);
   const sectionsCacheRef = useRef<{ id: string; top: number; bottom: number }[]>([]);
 
@@ -38,27 +44,30 @@ export default function App() {
     };
   }, [showAboutModal]);
 
-  // Silky smooth Lenis configuration
   useEffect(() => {
     const lenis = new Lenis({
-      duration: 1.0,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
+      lerp: 0.085,
+      wheelMultiplier: 0.9,
       touchMultiplier: 1.5,
-      wheelMultiplier: 1,
-      lerp: 0.1,
+      smoothWheel: true,
     });
 
-    let animationFrame = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      animationFrame = requestAnimationFrame(raf);
+    lenisRef.current = lenis;
+    (window as unknown as { __lenis?: Lenis }).__lenis = lenis;
+    lenis.on('scroll', ScrollTrigger.update);
+
+    const tick = (time: number) => {
+      lenis.raf(time * 1000);
     };
 
-    animationFrame = requestAnimationFrame(raf);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
     return () => {
-      cancelAnimationFrame(animationFrame);
+      gsap.ticker.remove(tick);
       lenis.destroy();
+      lenisRef.current = null;
+      delete (window as unknown as { __lenis?: Lenis }).__lenis;
     };
   }, []);
 
@@ -111,8 +120,12 @@ export default function App() {
   const scrollTo = (id: string) => {
     const element = document.getElementById(id);
     if (element) {
-      const offsetPosition = element.getBoundingClientRect().top - document.body.getBoundingClientRect().top - 80;
-      window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(element, { offset: -60, duration: 1.2 });
+      } else {
+        const offsetPosition = element.getBoundingClientRect().top - document.body.getBoundingClientRect().top - 60;
+        window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
+      }
       setMobileMenuOpen(false);
     }
   };
@@ -143,7 +156,6 @@ export default function App() {
         research={research}
         certifications={certifications}
         experience={experience}
-        onMouseMove={handleMouseMove}
       />
       <ContactSection contact={contact} />
       <SiteFooter
